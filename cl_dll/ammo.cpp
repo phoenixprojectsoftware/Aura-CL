@@ -36,6 +36,18 @@ WEAPON *gpActiveSel;	// NULL means off, 1 means just the menu bar, otherwise
 						// this points to the active weapon menu item
 WEAPON *gpLastSel;		// Last weapon menu selection 
 
+static WEAPON* gpDrawSel = NULL;
+static float g_flWeaponMenuAlpha = 0.0f;
+
+static const float WEAPONMENU_FADE_IN = 0.09f; // 90 ms
+static const float WEAPONMENU_FADE_OUT = 0.12f; // 120ms
+
+static void ResetWeaponMenuFade()
+{
+	gpDrawSel = NULL;
+	g_flWeaponMenuAlpha = 0.0f;
+}
+
 client_sprite_t *GetSpriteList(client_sprite_t *pList, const char *psz, int iRes, int iCount);
 
 WeaponsResource gWR;
@@ -316,6 +328,9 @@ void CHudAmmo::Reset(void)
 	m_iFlags |= HUD_ACTIVE; //!!!
 
 	gpActiveSel = NULL;
+
+	ResetWeaponMenuFade();
+
 	gHUD.m_iHideHUDDisplay = 0;
 
 	gWR.Reset();
@@ -327,6 +342,8 @@ int CHudAmmo::VidInit(void)
 	// Load sprites for buckets (top row of weapon menu)
 	m_HUD_bucket0 = gHUD.GetSpriteIndex( "bucket1" );
 	m_HUD_selection = gHUD.GetSpriteIndex( "selection" );
+
+	ResetWeaponMenuFade();
 
 	ghsprBuckets = gHUD.GetSprite(m_HUD_bucket0);
 	giBucketWidth = gHUD.GetSpriteRect(m_HUD_bucket0).right - gHUD.GetSpriteRect(m_HUD_bucket0).left;
@@ -1066,7 +1083,7 @@ int CHudAmmo::Draw(float flTime)
 //
 // Draws the ammo bar on the hud
 //
-int DrawBar(int x, int y, int width, int height, float f)
+int DrawBar(int x, int y, int width, int height, float f, float alpha = 1.0f)
 {
 	int r, g, b;
 
@@ -1083,44 +1100,44 @@ int DrawBar(int x, int y, int width, int height, float f)
 		if (w <= 0)
 			w = 1;
 		UnpackRGB(r, g, b, RGB_GREENISH);
-		FillRGBA(x, y, w, height, r, g, b, 255);
+
+		FillRGBA(x, y, w, height, r, g, b, (int)(255 * alpha));
+
 		x += w;
 		width -= w;
 	}
 
 	UnpackRGB(r, g, b, gHUD.m_iDefaultHUDColor);
 
-	FillRGBA(x, y, width, height, r, g, b, 128);
+	FillRGBA(x, y, width, height, r, g, b, (int)(128 * alpha));
 
 	return (x + width);
 }
 
 
 
-void DrawAmmoBar(WEAPON *p, int x, int y, int width, int height)
+void DrawAmmoBar(WEAPON *p, int x, int y, int width, int height, float alpha = 1.0f)
 {
-	if ( !p )
+	if (!p)
 		return;
-	
+
 	if (p->iAmmoType != -1)
 	{
 		if (!gWR.CountAmmo(p->iAmmoType))
 			return;
 
-		float f = (float)gWR.CountAmmo(p->iAmmoType)/(float)p->iMax1;
-		
-		x = DrawBar(x, y, width, height, f);
+		float f = (float)gWR.CountAmmo(p->iAmmoType) / (float)p->iMax1;
 
+		x = DrawBar(x, y, width, height, f, alpha);
 
-		// Do we have secondary ammo too?
-
+		// Secondary ammo
 		if (p->iAmmo2Type != -1)
 		{
-			f = (float)gWR.CountAmmo(p->iAmmo2Type)/(float)p->iMax2;
+			f = (float)gWR.CountAmmo(p->iAmmo2Type) / (float)p->iMax2;
 
-			x += 5; //!!!
+			x += 5;
 
-			DrawBar(x, y, width, height, f);
+			DrawBar(x, y, width, height, f, alpha);
 		}
 	}
 }
@@ -1133,164 +1150,251 @@ void DrawAmmoBar(WEAPON *p, int x, int y, int width, int height)
 //
 int CHudAmmo::DrawWList(float flTime)
 {
-	int r,g,b,x,y,a,i;
+	int r, g, b, x, y, a, i;
 
-	if ( !gpActiveSel )
+	// -----------------------------------------
+	// Weapon selection fade animation
+	// -----------------------------------------
+
+	float dt = (float)gHUD.m_flTimeDelta;
+
+	if (dt < 0.0f)
+		dt = 0.0f;
+
+	if (gpActiveSel)
+	{
+		// Remember the current visual selection.
+		gpDrawSel = gpActiveSel;
+
+		// Fade in.
+		g_flWeaponMenuAlpha += dt / WEAPONMENU_FADE_IN;
+
+		if (g_flWeaponMenuAlpha > 1.0f)
+			g_flWeaponMenuAlpha = 1.0f;
+	}
+	else
+	{
+		// Fade out without keeping the menu interactive.
+		g_flWeaponMenuAlpha -= dt / WEAPONMENU_FADE_OUT;
+
+		if (g_flWeaponMenuAlpha <= 0.0f)
+		{
+			ResetWeaponMenuFade();
+			return 0;
+		}
+	}
+
+	if (!gpDrawSel)
 		return 0;
+
+	const float alpha = g_flWeaponMenuAlpha;
+
+	// -----------------------------------------
+	// Determine the active slot
+	// -----------------------------------------
 
 	int iActiveSlot;
 
-	if ( gpActiveSel == (WEAPON *)1 )
-		iActiveSlot = -1;	// current slot has no weapons
-	else 
-		iActiveSlot = gpActiveSel->iSlot;
+	if (gpDrawSel == (WEAPON*)1)
+		iActiveSlot = -1;
+	else
+		iActiveSlot = gpDrawSel->iSlot;
 
-	x = 10; //!!!
-	y = 10; //!!!
-	
+	x = 10;
+	y = 10;
 
-	// Ensure that there are available choices in the active slot
-	if ( iActiveSlot > 0 )
+	// Ensure the active slot contains weapons.
+	if (iActiveSlot >= 0)
 	{
-		if ( !gWR.GetFirstPos( iActiveSlot ) )
+		if (!gWR.GetFirstPos(iActiveSlot))
 		{
-			gpActiveSel = (WEAPON *)1;
+			gpDrawSel = (WEAPON*)1;
+
+			// Only modify gameplay selection if
+			// the weapon menu is actually open.
+			if (gpActiveSel)
+				gpActiveSel = (WEAPON*)1;
+
 			iActiveSlot = -1;
 		}
 	}
-		
-	// Draw top line
-	for ( i = 0; i < MAX_WEAPON_SLOTS; i++ )
+
+	// -----------------------------------------
+	// Draw the top row
+	// -----------------------------------------
+
+	for (i = 0; i < MAX_WEAPON_SLOTS; i++)
 	{
 		int iWidth;
 
-		UnpackRGB(r,g,b, gHUD.m_iDefaultHUDColor);
-	
-		if ( iActiveSlot == i )
-			a = 255;
-		else
-			a = 192;
+		UnpackRGB(r, g, b, gHUD.m_iDefaultHUDColor);
 
-		ScaleColors(r, g, b, 255);
-		SPR_Set(gHUD.GetSprite(m_HUD_bucket0 + i), r, g, b );
+		ScaleColors(r, g, b, (int)(255 * alpha));
 
-		// make active slot wide enough to accomodate gun pictures
-		if ( i == iActiveSlot )
+		SPR_Set(gHUD.GetSprite(m_HUD_bucket0 + i),
+			r, g, b);
+
+		if (i == iActiveSlot)
 		{
-			WEAPON *p = gWR.GetFirstPos(iActiveSlot);
-			if ( p )
-				iWidth = p->rcActive.right - p->rcActive.left;
+			WEAPON* p = gWR.GetFirstPos(iActiveSlot);
+
+			if (p)
+				iWidth = p->rcActive.right
+				- p->rcActive.left;
 			else
 				iWidth = giBucketWidth;
 		}
 		else
+		{
 			iWidth = giBucketWidth;
+		}
 
-		SPR_DrawAdditive(0, x, y, &gHUD.GetSpriteRect(m_HUD_bucket0 + i));
-		
+		SPR_DrawAdditive(
+			0, x, y,
+			&gHUD.GetSpriteRect(m_HUD_bucket0 + i)
+		);
+
 		x += iWidth + 5;
 	}
 
-
-	a = 128; //!!!
 	x = 10;
 
-	// Draw all of the buckets
+	// -----------------------------------------
+	// Draw all weapon buckets
+	// -----------------------------------------
+
 	for (i = 0; i < MAX_WEAPON_SLOTS; i++)
 	{
 		y = giBucketHeight + 10;
 
-		// If this is the active slot, draw the bigger pictures,
-		// otherwise just draw boxes
-		if ( i == iActiveSlot )
+		if (i == iActiveSlot)
 		{
-			WEAPON *p = gWR.GetFirstPos( i );
+			WEAPON* p = gWR.GetFirstPos(i);
 			int iWidth = giBucketWidth;
-			if ( p )
-				iWidth = p->rcActive.right - p->rcActive.left;
 
-			for ( int iPos = 0; iPos < MAX_WEAPON_POSITIONS; iPos++ )
+			if (p)
+				iWidth = p->rcActive.right
+				- p->rcActive.left;
+
+			for (int iPos = 0;
+				iPos < MAX_WEAPON_POSITIONS;
+				iPos++)
 			{
-				p = gWR.GetWeaponSlot( i, iPos );
+				p = gWR.GetWeaponSlot(i, iPos);
 
-				if ( !p || !p->iId )
+				if (!p || !p->iId)
 					continue;
 
-				UnpackRGB( r,g,b, gHUD.m_iDefaultHUDColor );
-			
-				// if active, then we must have ammo.
+				UnpackRGB(r, g, b,
+					gHUD.m_iDefaultHUDColor);
 
-				if ( gpActiveSel == p )
+				if (gpDrawSel == p)
 				{
-					SPR_Set(p->hActive, r, g, b );
-					SPR_DrawAdditive(0, x, y, &p->rcActive);
+					// Selected weapon.
+					ScaleColors(r, g, b,
+						(int)(255 * alpha));
 
-					SPR_Set(gHUD.GetSprite(m_HUD_selection), r, g, b );
-					SPR_DrawAdditive(0, x, y, &gHUD.GetSpriteRect(m_HUD_selection));
+					SPR_Set(p->hActive, r, g, b);
+
+					SPR_DrawAdditive(
+						0, x, y, &p->rcActive
+					);
+
+					// Selection outline.
+					SPR_Set(
+						gHUD.GetSprite(m_HUD_selection),
+						r, g, b
+					);
+
+					SPR_DrawAdditive(
+						0, x, y,
+						&gHUD.GetSpriteRect(m_HUD_selection)
+					);
 				}
 				else
 				{
-					// Draw Weapon if Red if no ammo
-
-					if ( gWR.HasAmmo(p) )
-						ScaleColors(r, g, b, 192);
+					// Unselected weapon.
+					if (gWR.HasAmmo(p))
+					{
+						ScaleColors(r, g, b,
+							(int)(192 * alpha));
+					}
 					else
 					{
-						UnpackRGB(r,g,b, RGB_GREY);
-						ScaleColors(r, g, b, 128);
+						UnpackRGB(r, g, b, RGB_GREY);
+
+						ScaleColors(r, g, b,
+							(int)(128 * alpha));
 					}
 
-					SPR_Set( p->hInactive, r, g, b );
-					SPR_DrawAdditive( 0, x, y, &p->rcInactive );
+					SPR_Set(p->hInactive, r, g, b);
+
+					SPR_DrawAdditive(
+						0, x, y, &p->rcInactive
+					);
 				}
 
-				// Draw Ammo Bar
+				// Ammo bars inherit the same fade.
+				DrawAmmoBar(
+					p,
+					x + giABWidth / 2,
+					y,
+					giABWidth,
+					giABHeight,
+					alpha
+				);
 
-				DrawAmmoBar(p, x + giABWidth/2, y, giABWidth, giABHeight);
-				
-				y += p->rcActive.bottom - p->rcActive.top + 5;
+				y += p->rcActive.bottom
+					- p->rcActive.top + 5;
 			}
 
 			x += iWidth + 5;
-
 		}
 		else
 		{
-			// Draw Row of weapons.
+			// Draw collapsed weapon buckets.
 
-			UnpackRGB(r,g,b, gHUD.m_iDefaultHUDColor);
-
-			for ( int iPos = 0; iPos < MAX_WEAPON_POSITIONS; iPos++ )
+			for (int iPos = 0;
+				iPos < MAX_WEAPON_POSITIONS;
+				iPos++)
 			{
-				WEAPON *p = gWR.GetWeaponSlot( i, iPos );
-				
-				if ( !p || !p->iId )
+				WEAPON* p = gWR.GetWeaponSlot(i, iPos);
+
+				if (!p || !p->iId)
 					continue;
 
-				if ( gWR.HasAmmo(p) )
+				if (gWR.HasAmmo(p))
 				{
-					UnpackRGB(r,g,b, gHUD.m_iDefaultHUDColor);
+					UnpackRGB(
+						r, g, b,
+						gHUD.m_iDefaultHUDColor
+					);
+
 					a = 128;
 				}
 				else
 				{
-					UnpackRGB(r,g,b, RGB_GREY);
+					UnpackRGB(r, g, b, RGB_GREY);
 					a = 96;
 				}
 
-				FillRGBA( x, y, giBucketWidth, giBucketHeight, r, g, b, a );
+				FillRGBA(
+					x, y,
+					giBucketWidth,
+					giBucketHeight,
+					r, g, b,
+					(int)(a * alpha)
+				);
 
 				y += giBucketHeight + 5;
 			}
 
 			x += giBucketWidth + 5;
 		}
-	}	
+	}
 
 	return 1;
-
 }
-
 
 /* =================================
 	GetSpriteList
