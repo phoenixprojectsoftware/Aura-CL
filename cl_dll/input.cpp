@@ -26,6 +26,7 @@ extern "C"
 
 #include "vgui_TeamFortressViewport.h"
 #include "vgui/bridge.h"
+#include "vgui/input_glyphs.h"
 
 #include "discord_integration.h"
 
