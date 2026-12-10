@@ -12,7 +12,7 @@ class CHudVote : public CHudBase
 		DENIED = 3
 	};
 
-	float draw_until;
+	double draw_until;
 
 	VoteStatus status;
 	uint8_t count_for;
@@ -27,6 +27,8 @@ public:
 	virtual int Init();
 	virtual int VidInit();
 	virtual int Draw(float time);
+	void UpdateVGUI2();
+	void ClearVote();
 
 	int MsgFunc_Vote(const char* name, int size, void* buf);
 };

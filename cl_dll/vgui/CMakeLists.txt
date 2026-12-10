@@ -13,4 +13,6 @@ add_sources(
 	steam_avatar.cpp
 	steam_avatar.h
 	IViewportPanel.h
-	viewport_panel_names.h)
+	viewport_panel_names.h
+	vote_panel.cpp
+	vote_panel.h)

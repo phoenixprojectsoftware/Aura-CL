@@ -7,6 +7,7 @@
 #include "client_viewport.h"
 #include "score_panel.h"
 #include "chat_panel.h"
+#include "vote_panel.h"
 
 #include "bridge.h"
 
@@ -18,7 +19,8 @@ CClientViewport* g_pViewport = nullptr;
 CClientViewport::CClientViewport()
 	: BaseClass(nullptr, "CClientViewport"),
 	m_pScorePanel(nullptr),
-	m_pChatPanel(nullptr)
+	m_pChatPanel(nullptr),
+	m_pVotePanel(nullptr)
 {
 	Assert(!g_pViewport);
 	g_pViewport = this;
@@ -33,6 +35,11 @@ CClientViewport::CClientViewport()
 
 	m_pScorePanel = new CScorePanel(this);
 	m_pChatPanel = new CChatPanel(this);
+	m_pVotePanel = new CVotePanel(this);
+
+	m_pVotePanel->SetParent(g_pEngineVGui->GetPanel(PANEL_ROOT));
+	m_pVotePanel->SetZPos(100);
+	m_pVotePanel->InvalidateLayout(true, true);
 
 	PerformLayout();
 	HideClientUI();
@@ -40,6 +47,12 @@ CClientViewport::CClientViewport()
 
 CClientViewport::~CClientViewport()
 {
+	if (m_pVotePanel)
+	{
+		delete m_pVotePanel;
+		m_pVotePanel = nullptr;
+	}
+
 	if (g_pViewport == this)
 	{
 		g_pViewport = nullptr;
@@ -60,6 +73,9 @@ void CClientViewport::VidInit()
 
 	if (m_pScorePanel)
 		m_pScorePanel->Reset();
+
+	if (m_pVotePanel)
+		m_pVotePanel->Reset();
 }
 
 void CClientViewport::ReloadScheme(const char* fromFile)
@@ -129,6 +145,9 @@ void CClientViewport::PerformLayout()
 
 	if (m_pScorePanel)
 		m_pScorePanel->InvalidateLayout(true);
+
+	if (m_pVotePanel)
+		m_pVotePanel->InvalidateLayout(true);
 }
 
 void CClientViewport::StartChatMessageMode(int messageMode)
@@ -269,4 +288,32 @@ void ClientViewport_VidInit()
 	{
 		g_pViewport->VidInit();
 	}
+}
+
+bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller)
+{
+	if (!g_pViewport)
+		return false;
+
+	CVotePanel* panel = g_pViewport->GetVotePanel();
+
+	if (!panel)
+		return false;
+
+	// g_pViewport->ActivateClientUI();
+
+	panel->UpdateVote(status, countFor, countAgainst, countUndecided, command, argument, caller);
+
+	return true;
+}
+
+void HideVGUI2Vote()
+{
+	if (!g_pViewport)
+		return;
+
+	CVotePanel* panel = g_pViewport->GetVotePanel();
+
+	if (panel)
+		panel->Reset();
 }

@@ -1,14 +1,58 @@
+#include <cstdlib>
+
 #include "hud.h"
 #include "cl_util.h"
 #include "parsemsg.h"
 
+#include "vgui/bridge.h"
+
 DECLARE_MESSAGE(m_Vote, Vote);
+
+static void VotePanel_Debug()
+{
+	int status = 1;
+
+	if (gEngfuncs.Cmd_Argc() > 1)
+		status = atoi(gEngfuncs.Cmd_Argv(1));
+
+	if (status < 0 || status > 1)
+	{
+		gEngfuncs.Con_Printf("Usage: aura_vote_debug <0-3>\n");
+		return;
+	}
+
+	if (status == 0)
+	{
+		HideVGUI2Vote();
+		return;
+	}
+
+	if (!UpdateVGUI2Vote(status, 5, 2, 3, "agmap", "2Fort", "sabian or ryley idk"))
+	{
+		gEngfuncs.Con_Printf("[AuraVote] VGUI2 viewport unavailable\n");
+	}
+}
 
 int CHudVote::Init()
 {
 	HOOK_MESSAGE(Vote);
 
+	gEngfuncs.pfnAddCommand("aura_vote_debug", VotePanel_Debug);
+
 	m_iFlags = 0;
+
+	status = VoteStatus::HIDDEN;
+	draw_until = 0.0;
+
+	count_for = 0;
+	count_against = 0;
+	count_undecided = 0;
+
+	str1[0] = '\0';
+	str2[0] = '\0';
+	called_by[0] = '\0';
+
+	gEngfuncs.pfnRegisterVariable("cl_vgui2_vote", "1", FCVAR_ARCHIVE);
 
 	str1[ARRAYSIZE(str1) - 1] = '\0';
 	str2[ARRAYSIZE(str2) - 1] = '\0';
@@ -18,18 +62,68 @@ int CHudVote::Init()
 	return 0;
 }
 
+void CHudVote::ClearVote()
+{
+	status = VoteStatus::HIDDEN;
+	draw_until = 0.0;
+
+	count_for = 0;
+	count_against = 0;
+	count_undecided = 0;
+
+	str1[0] = '\0';
+	str2[0] = '\0';
+	called_by[0] = '\0';
+
+	m_iFlags &= ~HUD_ACTIVE;
+
+	HideVGUI2Vote();
+}
+
 int CHudVote::VidInit()
 {
-	m_iFlags &= ~HUD_ACTIVE;
+	ClearVote();
 
 	return 1;
 }
 
+void CHudVote::UpdateVGUI2()
+{
+	if (status == VoteStatus::HIDDEN)
+		return;
+
+	const double currentTime = gEngfuncs.GetAbsoluteTime();
+
+	if (currentTime >= draw_until)
+	{
+		ClearVote();
+		return;
+	}
+
+	if (gEngfuncs.pfnGetCvarFloat("cl_vgui2_vote") == 0.0f)
+	{
+		HideVGUI2Vote();
+		return;
+	}
+
+	UpdateVGUI2Vote(static_cast<int>(status), count_for, count_against, count_undecided, str1, str2, called_by);
+}
+
 int CHudVote::Draw(float time)
 {
-	if (status == VoteStatus::HIDDEN || gHUD.m_flTime >= draw_until) {
-		m_iFlags &= ~HUD_ACTIVE;
+	if (status == VoteStatus::HIDDEN || gEngfuncs.GetAbsoluteTime() >= draw_until)
+	{
+		ClearVote();
 		return 0;
+	}
+
+	// do not draw the HUD if the vgui2 version is available.
+	if (gEngfuncs.pfnGetCvarFloat("cl_vgui2_vote") != 0.0f)
+	{
+		if (UpdateVGUI2Vote(static_cast<int>(status), count_for, count_against, count_undecided, str1, str2, called_by))
+		{
+			return 1;
+		}
 	}
 
 	int r, g, b;
@@ -83,6 +177,7 @@ int CHudVote::MsgFunc_Vote(const char* name, int size, void* buf)
 	BEGIN_READ(buf, size);
 
 	status = static_cast<VoteStatus>(READ_BYTE());
+
 	count_for = READ_BYTE();
 	count_against = READ_BYTE();
 	count_undecided = READ_BYTE();
@@ -91,14 +186,23 @@ int CHudVote::MsgFunc_Vote(const char* name, int size, void* buf)
 	strncpy(str2, READ_STRING(), ARRAYSIZE(str2) - 1);
 	strncpy(called_by, READ_STRING(), ARRAYSIZE(called_by) - 1);
 
-	draw_until = gHUD.m_flTime + 4.0f;
+	str1[ARRAYSIZE(str1) - 1] = '\0';
+	str2[ARRAYSIZE(str2) - 1] = '\0';
+	called_by[ARRAYSIZE(called_by) - 1] = '\0';
 
-	if (status != VoteStatus::HIDDEN)
-		m_iFlags |= HUD_ACTIVE;
-	else
-		m_iFlags &= ~HUD_ACTIVE;
+	// reject hidden or unknown vote states
+	if (status != VoteStatus::IN_PROGRESS && status != VoteStatus::ACCEPTED && status != VoteStatus::DENIED)
+	{
+		ClearVote();
+		return 1;
+	}
 
-	//gEngfuncs.Con_Printf("Vote: status = %hhu, for = %hhu, against = %hhu, undecided = %hhu, str1 = `%s`, str2 = `%s`, name = `%s`.\n", status, count_for, count_against, count_undecided, str1, str2, n);
+	draw_until = gEngfuncs.GetAbsoluteTime() + 4.0;
+
+	m_iFlags |= HUD_ACTIVE;
+
+	// immediately update the vgui2 panel
+	UpdateVGUI2();
 
 	return 1;
 }

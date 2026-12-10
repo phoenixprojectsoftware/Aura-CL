@@ -21,6 +21,10 @@ void StartVGUI2ChatMessageMode(int messageMode);
 void StopVGUI2ChatMessageMode();
 void PreventGameUIEscape(bool prevent);
 
+// Vote panel
+bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller);
+void HideVGUI2Vote();
+
 extern char gServerName[128];
 
 #endif

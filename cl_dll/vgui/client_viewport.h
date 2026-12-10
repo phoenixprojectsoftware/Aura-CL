@@ -4,6 +4,7 @@
 
 class CScorePanel;
 class CChatPanel;
+class CVotePanel;
 
 class CClientViewport : public vgui2::EditablePanel {
 	DECLARE_CLASS_SIMPLE(CClientViewport, vgui2::EditablePanel);
@@ -34,6 +35,11 @@ public:
 		return m_pChatPanel;
 	}
 
+	CVotePanel* GetVotePanel() const
+	{
+		return m_pVotePanel;
+	}
+
 	void PrintChat(const char* text, int clientIndex);
 
 	void StartChatMessageMode(int messageMode);
@@ -45,6 +51,7 @@ protected:
 private:
 	CScorePanel* m_pScorePanel;
 	CChatPanel* m_pChatPanel;
+	CVotePanel* m_pVotePanel;
 };
 
 extern CClientViewport* g_pViewport;
