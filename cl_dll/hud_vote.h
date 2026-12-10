@@ -28,7 +28,7 @@ public:
 	virtual int VidInit();
 	virtual int Draw(float time);
 	void UpdateVGUI2();
-	void ClearVote();
+	void ClearVote(bool fade = false);
 
 	int MsgFunc_Vote(const char* name, int size, void* buf);
 };

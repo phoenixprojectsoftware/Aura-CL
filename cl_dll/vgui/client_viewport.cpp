@@ -317,3 +317,14 @@ void HideVGUI2Vote()
 	if (panel)
 		panel->Reset();
 }
+
+void DismissVGUI2Vote()
+{
+	if (!g_pViewport)
+		return;
+
+	CVotePanel* panel = g_pViewport->GetVotePanel();
+
+	if (panel)
+		panel->Dismiss();
+}

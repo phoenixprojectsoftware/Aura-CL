@@ -23,7 +23,7 @@ static void VotePanel_Debug()
 
 	if (status == 0)
 	{
-		HideVGUI2Vote();
+		DismissVGUI2Vote();
 		return;
 	}
 
@@ -37,7 +37,9 @@ int CHudVote::Init()
 {
 	HOOK_MESSAGE(Vote);
 
+#ifdef _DEBUG
 	gEngfuncs.pfnAddCommand("aura_vote_debug", VotePanel_Debug);
+#endif
 
 	m_iFlags = 0;
 
@@ -62,9 +64,10 @@ int CHudVote::Init()
 	return 0;
 }
 
-void CHudVote::ClearVote()
+void CHudVote::ClearVote(bool fade)
 {
 	status = VoteStatus::HIDDEN;
+
 	draw_until = 0.0;
 
 	count_for = 0;
@@ -76,8 +79,10 @@ void CHudVote::ClearVote()
 	called_by[0] = '\0';
 
 	m_iFlags &= ~HUD_ACTIVE;
-
-	HideVGUI2Vote();
+	if (fade)
+		DismissVGUI2Vote();
+	else
+		HideVGUI2Vote();
 }
 
 int CHudVote::VidInit()
@@ -89,31 +94,47 @@ int CHudVote::VidInit()
 
 void CHudVote::UpdateVGUI2()
 {
+	const bool enabled =
+		gEngfuncs.pfnGetCvarFloat(
+			"cl_vgui2_vote") != 0.0f;
+
+	if (!enabled)
+		HideVGUI2Vote();
+
+	// Don't reset the panel repeatedly while fading out.
 	if (status == VoteStatus::HIDDEN)
 		return;
 
-	const double currentTime = gEngfuncs.GetAbsoluteTime();
+	const double currentTime =
+		gEngfuncs.GetAbsoluteTime();
 
 	if (currentTime >= draw_until)
 	{
-		ClearVote();
+		ClearVote(enabled);
 		return;
 	}
 
-	if (gEngfuncs.pfnGetCvarFloat("cl_vgui2_vote") == 0.0f)
-	{
-		HideVGUI2Vote();
+	if (!enabled)
 		return;
-	}
 
-	UpdateVGUI2Vote(static_cast<int>(status), count_for, count_against, count_undecided, str1, str2, called_by);
+	UpdateVGUI2Vote(
+		static_cast<int>(status),
+		count_for,
+		count_against,
+		count_undecided,
+		str1,
+		str2,
+		called_by);
 }
 
 int CHudVote::Draw(float time)
 {
-	if (status == VoteStatus::HIDDEN || gEngfuncs.GetAbsoluteTime() >= draw_until)
+	if (status == VoteStatus::HIDDEN)
+		return 0;
+
+	if (gEngfuncs.GetAbsoluteTime() >= draw_until)
 	{
-		ClearVote();
+		ClearVote(true);
 		return 0;
 	}
 
@@ -193,7 +214,7 @@ int CHudVote::MsgFunc_Vote(const char* name, int size, void* buf)
 	// reject hidden or unknown vote states
 	if (status != VoteStatus::IN_PROGRESS && status != VoteStatus::ACCEPTED && status != VoteStatus::DENIED)
 	{
-		ClearVote();
+		ClearVote(status == VoteStatus::HIDDEN);
 		return 1;
 	}
 

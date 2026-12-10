@@ -21,8 +21,10 @@ public:
 	explicit CVotePanel(vgui2::Panel* parent);
 
 	void UpdateVote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller);
+	void PlayVoteSound(int status);
 
 	void Reset();
+	void Dismiss();
 
 protected:
 	void ApplySchemeSettings(vgui2::IScheme* scheme) override;
@@ -30,12 +32,16 @@ protected:
 	void PerformLayout() override;
 	void Paint() override;
 
+	void OnThink() override;
+
 private:
 	int Scale(int value) const;
 
 	void DrawTextLine(int x, int y, vgui2::HFont font, Color color, const char* text);
 
 	void DrawVoteBar(int x, int y, int wide, int tall);
+
+	void DrawBindingRow(int y, const char* command, const char* label, int count, Color color);
 
 	int m_iStatus;
 
@@ -56,4 +62,26 @@ private:
 	Color m_YesColor;
 	Color m_NoColor;
 	Color m_UndecidedColor;
+	Color FadeColor(Color color) const;
+
+	// animation state
+	bool m_bClosing = false;
+
+	float m_flOpacity = 0.0f;
+
+	double m_flLastThink = 0.0;
+	double m_flBarStart = 0.0;
+	double m_flResultStart = 0.0;
+
+	// animated vote bar fractions
+	float m_flDisplayYes = 0.0f;
+	float m_flDisplayNo = 0.0f;
+
+	float m_flStartYes = 0.0f;
+	float m_flStartNo = 0.0f;
+
+	float m_flTargetYes = 0.0f;
+	float m_flTargetNo = 0.0f;
+
+	vgui2::HFont m_hBindingFont = vgui2::INVALID_FONT;
 };
