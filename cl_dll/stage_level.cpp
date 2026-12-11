@@ -216,7 +216,7 @@ const CStageLevel::StageMap CStageLevel::s_OfficialMaps[] =
 	{
 		"Nivalis",
 		{
-			"6a9ea3e2a682b1c83cf94317db2f660bedce05e4de303e67ebc3068a20cdf933",
+			"5caf360e8495ed2ab1fba7f0456727b111573dc669d34290d70847553dec3c6c",
 			nullptr,
 			nullptr,
 			nullptr

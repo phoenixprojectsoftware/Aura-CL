@@ -6,18 +6,21 @@
 
 DECLARE_MESSAGE(m_Settings, Settings);
 
-static bool IsAuraVerOld(const char* pszVersion)
+static bool IsAuraVerMismatch(const char* pszVersion)
 {
 	if (!pszVersion || !pszVersion[0])
 		return true;
 
-	int major = 0;
-	int minor = 0;
+	char expectedVersion[32];
 
-	if (sscanf(pszVersion, "%d.%d", &major, &minor) < 1)
-		return true;
+	snprintf(
+		expectedVersion,
+		sizeof(expectedVersion),
+		"%d.%d",
+		AURA_VER_MAJOR,
+		AURA_VERSION_MINOR);
 
-	return major < AURA_VER_MAJOR && minor < AURA_VERSION_MINOR;
+	return strcmp(pszVersion, expectedVersion) != 0;
 }
 
 int CHudSettings::Init()
@@ -25,7 +28,7 @@ int CHudSettings::Init()
 	HOOK_MESSAGE(Settings);
 
 	m_iFlags = 0;
-	m_bOldBadVersion = false;
+	m_bVersionMismatch = false;
 
 	gamemode[ARRAYSIZE(gamemode) - 1] = '\0';
 	ag_version[ARRAYSIZE(ag_version) - 1] = '\0';
@@ -136,7 +139,8 @@ int CHudSettings::MsgFunc_Settings(const char* name, int size, void* buf)
 	weapon_stay = (READ_BYTE() != 0);
 
 	strncpy(ag_version, READ_STRING(), ARRAYSIZE(ag_version) - 1);
-	m_bOldBadVersion = IsAuraVerOld(ag_version);
+	ag_version[ARRAYSIZE(ag_version) - 1] = '\0';
+	m_bVersionMismatch = IsAuraVerMismatch(ag_version);
 
 	strncpy(wallgauss, READ_STRING(), ARRAYSIZE(wallgauss) - 1);
 	strncpy(headshot, READ_STRING(), ARRAYSIZE(headshot) - 1);
