@@ -46,6 +46,9 @@ int CHudVote::Init()
 	status = VoteStatus::HIDDEN;
 	draw_until = 0.0;
 
+	m_flVoteDeadline = 0.0;
+	m_iPersonalVote = PersonalVote::UNKNOWN;
+
 	count_for = 0;
 	count_against = 0;
 	count_undecided = 0;
@@ -69,6 +72,9 @@ void CHudVote::ClearVote(bool fade)
 	status = VoteStatus::HIDDEN;
 
 	draw_until = 0.0;
+
+	m_flVoteDeadline = 0.0;
+	m_iPersonalVote = PersonalVote::UNKNOWN;
 
 	count_for = 0;
 	count_against = 0;
@@ -124,7 +130,9 @@ void CHudVote::UpdateVGUI2()
 		count_undecided,
 		str1,
 		str2,
-		called_by);
+		called_by,
+		m_flVoteDeadline,
+		m_iPersonalVote);
 }
 
 int CHudVote::Draw(float time)
@@ -141,7 +149,7 @@ int CHudVote::Draw(float time)
 	// do not draw the HUD if the vgui2 version is available.
 	if (gEngfuncs.pfnGetCvarFloat("cl_vgui2_vote") != 0.0f)
 	{
-		if (UpdateVGUI2Vote(static_cast<int>(status), count_for, count_against, count_undecided, str1, str2, called_by))
+		if (UpdateVGUI2Vote(static_cast<int>(status), count_for, count_against, count_undecided, str1, str2, called_by, m_flVoteDeadline, m_iPersonalVote))
 		{
 			return 1;
 		}
@@ -210,6 +218,29 @@ int CHudVote::MsgFunc_Vote(const char* name, int size, void* buf)
 	str1[ARRAYSIZE(str1) - 1] = '\0';
 	str2[ARRAYSIZE(str2) - 1] = '\0';
 	called_by[ARRAYSIZE(called_by) - 1] = '\0';
+
+	// default to legacy server behaviour
+	m_flVoteDeadline = 0.0;
+	m_iPersonalVote = PersonalVote::UNKNOWN;
+
+	if (!READ_OK())
+	{
+		ClearVote();
+		return 1;
+	}
+
+	// extended voting data (AURA 3.5+)
+	const int remainingMs = READ_SHORT();
+	const int personalVote = READ_BYTE();
+
+	if (READ_OK() && remainingMs >= 0 && remainingMs <= 30000 && personalVote >= 0 && personalVote <= 2)
+	{
+		m_iPersonalVote = personalVote;
+		if (status == VoteStatus::IN_PROGRESS)
+		{
+			m_flVoteDeadline = gEngfuncs.GetAbsoluteTime() + remainingMs / 1000.0;
+		}
+	}
 
 	// reject hidden or unknown vote states
 	if (status != VoteStatus::IN_PROGRESS && status != VoteStatus::ACCEPTED && status != VoteStatus::DENIED)

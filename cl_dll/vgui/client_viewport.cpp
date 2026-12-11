@@ -290,7 +290,7 @@ void ClientViewport_VidInit()
 	}
 }
 
-bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller)
+bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller, double deadline, int personalVote)
 {
 	if (!g_pViewport)
 		return false;
@@ -302,7 +302,7 @@ bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndeci
 
 	// g_pViewport->ActivateClientUI();
 
-	panel->UpdateVote(status, countFor, countAgainst, countUndecided, command, argument, caller);
+	panel->UpdateVote(status, countFor, countAgainst, countUndecided, command, argument, caller, deadline, personalVote);
 
 	return true;
 }

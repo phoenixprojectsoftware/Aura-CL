@@ -22,7 +22,7 @@ void StopVGUI2ChatMessageMode();
 void PreventGameUIEscape(bool prevent);
 
 // Vote panel
-bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller);
+bool UpdateVGUI2Vote(int status, int countFor, int countAgainst, int countUndecided, const char* command, const char* argument, const char* caller, double deadline = 0.0, int personalVote = -1);
 void HideVGUI2Vote();
 void DismissVGUI2Vote();
 

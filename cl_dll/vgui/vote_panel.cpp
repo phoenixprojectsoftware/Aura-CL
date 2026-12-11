@@ -9,6 +9,7 @@
 *
 ****/
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -124,6 +125,9 @@ void CVotePanel::Reset()
     m_flTargetYes = 0.0f;
     m_flTargetNo = 0.0f;
 
+    m_flVoteDeadline = 0.0;
+    m_iPersonalVote = -1;
+
     SetVisible(false);
 }
 
@@ -196,6 +200,21 @@ void CVotePanel::DrawBindingRow(
     const int height = Scale(19);
     const int keyWidth = Scale(76);
 
+    const bool isYes = strcmp(command, "yes") == 0;
+
+    const bool selected = (isYes && m_iPersonalVote == 2) || (!isYes && m_iPersonalVote == 1);
+    const Color textColour = selected ? Color(255, 255, 255, 255) : color;
+
+    if (selected)
+    {
+        vgui2::surface()->DrawSetColor(FadeColor(Color(color.r() / 4, color.g() / 4, color.b() / 4, 200)));
+        vgui2::surface()->DrawFilledRect(padding - Scale(3), y - Scale(2), GetWide() - padding + Scale(3), y + height + Scale(2));
+
+        vgui2::surface()->DrawSetColor(FadeColor(color));
+
+        vgui2::surface()->DrawFilledRect(padding - Scale(3), y - Scale(2), padding - Scale(1), y + height + Scale(2));
+    }
+
     char binding[64];
 
     const bool bound =
@@ -246,18 +265,16 @@ void CVotePanel::DrawBindingRow(
     {
         char fallback[64];
 
-        snprintf(
-            fallback,
-            sizeof(fallback),
-            "Type %s in console",
-            command);
+        if (selected)
+        {
+            snprintf(fallback, sizeof(fallback), "%s", isYes ? "You voted yes" : "You voted no");
+        }
+        else
+        {
+            snprintf(fallback, sizeof(fallback), "Type %s in console", command);
+        }
 
-        DrawTextLine(
-            padding,
-            y + Scale(3),
-            m_hTextFont,
-            color,
-            fallback);
+        DrawTextLine(padding, y + Scale(3), selected ? m_hBindingFont : m_hTextFont, textColour, fallback);
 
         return;
     }
@@ -338,12 +355,13 @@ void CVotePanel::DrawBindingRow(
         static_cast<int>(wcslen(keyText)));
 
     // Instruction beside the keycap.
-    DrawTextLine(
-        padding + keyWidth + Scale(8),
-        y + Scale(3),
-        m_hTextFont,
-        color,
-        label);
+    const char* instruction = label;
+
+    if (selected)
+    {
+        instruction = isYes ? "You voted yes" : "You voted no";
+    }
+    DrawTextLine(padding + keyWidth + Scale(8), y + Scale(3), selected ? m_hBindingFont : m_hTextFont, color, instruction);
 }
 
 int CVotePanel::Scale(int value) const
@@ -437,7 +455,9 @@ void CVotePanel::UpdateVote(
     int countUndecided,
     const char* command,
     const char* argument,
-    const char* caller)
+    const char* caller,
+    double deadline,
+    int personalVote)
 {
     if (status == VOTE_HIDDEN)
     {
@@ -495,6 +515,9 @@ void CVotePanel::UpdateVote(
 
     // Store the new vote information.
     m_iStatus = status;
+
+    m_flVoteDeadline = deadline;
+    m_iPersonalVote = personalVote;
 
     m_iCountFor = countFor;
     m_iCountAgainst = countAgainst;
@@ -577,6 +600,54 @@ void CVotePanel::PlayVoteSound(int status)
     default:
         break;
     }
+}
+
+void CVotePanel::DrawCountdown(int y)
+{
+    if (m_iStatus != VOTE_IN_PROGRESS)
+    {
+        return;
+    }
+
+    if (m_flVoteDeadline <= 0.0)
+        return;
+
+    double remaining = m_flVoteDeadline - gEngfuncs.GetAbsoluteTime();
+
+    if (remaining < 0.0)
+        remaining = 0.0;
+
+    const int seconds = static_cast<int>(std::ceil(remaining));
+
+    char timer[16];
+
+    snprintf(timer, sizeof(timer), "%02d:%02d", seconds / 60, seconds % 60);
+
+    wchar_t timerWide[16] = {};
+
+    MultiByteToWideChar(CP_ACP, 0, timer, -1, timerWide, 16);
+
+    int textWide = 0;
+    int textTall = 0;
+
+    vgui2::surface()->GetTextSize(m_hTitleFont, timerWide, textWide, textTall);
+
+    Color timerColour = m_TitleColor;
+
+    if (seconds <= 5)
+        timerColour = m_NoColor;
+    else if (seconds <= 10)
+        timerColour = Color(230, 190, 100, 255);
+
+    const int x = GetWide() - Scale(8) - textWide;
+
+    vgui2::surface()->DrawSetTextFont(m_hTitleFont);
+
+    vgui2::surface()->DrawSetTextColor(FadeColor(timerColour));
+
+    vgui2::surface()->DrawSetTextPos(x, y);
+
+    vgui2::surface()->DrawPrintText(timerWide, static_cast<int>(wcslen(timerWide)));
 }
 
 void CVotePanel::DrawTextLine(
@@ -793,6 +864,8 @@ void CVotePanel::Paint()
         m_hTitleFont,
         titleColor,
         title);
+
+    DrawCountdown(Scale(6));
 
     // Header separator.
     vgui2::surface()->DrawSetColor(

@@ -12,7 +12,19 @@ class CHudVote : public CHudBase
 		DENIED = 3
 	};
 
+	enum PersonalVote
+	{
+		UNKNOWN = -1,
+		UNDECIDED,
+		NO,
+		YES
+	};
+
 	double draw_until;
+
+	double m_flVoteDeadline = 0.0;
+
+	int m_iPersonalVote = PersonalVote::UNKNOWN;
 
 	VoteStatus status;
 	uint8_t count_for;
