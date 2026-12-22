@@ -12,8 +12,8 @@
 #else
 #define gameName "CROSS PRODUCT MULTIPLAYER"
 #endif
-#define season "Season 10: Uplink"
-#define Authors "The Phoenix Project Software"
+#define season "Season 11"
+#define Authors "The Phoenix Project Software SVG"
 #define auraCL "https://github.com/phoenixprojectsoftware/Aura-CL"
 #define auraSE "https://github.com/phoenixprojectsoftware/Aura-SE"
 #define zamnhlmpRepo "https://github.com/phoenixprojectsoftware/zamnhlmp"
