@@ -1111,6 +1111,8 @@ void CHud::Frame(double time)
 		i();
 		m_NextFrameQueue.pop();
 	}
+
+	m_Vote.UpdateVGUI2();
 }
 
 void CHud::Shutdown()

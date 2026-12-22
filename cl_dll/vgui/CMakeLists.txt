@@ -4,6 +4,8 @@ add_sources(
 	chat_panel.h
 	client_viewport.cpp
 	client_viewport.h
+	input_glyphs.cpp
+	input_glyphs.h
 	score_panel.cpp
 	score_panel.h
 	phoenix_emblem.cpp
@@ -11,4 +13,6 @@ add_sources(
 	steam_avatar.cpp
 	steam_avatar.h
 	IViewportPanel.h
-	viewport_panel_names.h)
+	viewport_panel_names.h
+	vote_panel.cpp
+	vote_panel.h)

@@ -12,7 +12,19 @@ class CHudVote : public CHudBase
 		DENIED = 3
 	};
 
-	float draw_until;
+	enum PersonalVote
+	{
+		UNKNOWN = -1,
+		UNDECIDED,
+		NO,
+		YES
+	};
+
+	double draw_until;
+
+	double m_flVoteDeadline = 0.0;
+
+	int m_iPersonalVote = PersonalVote::UNKNOWN;
 
 	VoteStatus status;
 	uint8_t count_for;
@@ -27,6 +39,8 @@ public:
 	virtual int Init();
 	virtual int VidInit();
 	virtual int Draw(float time);
+	void UpdateVGUI2();
+	void ClearVote(bool fade = false);
 
 	int MsgFunc_Vote(const char* name, int size, void* buf);
 };

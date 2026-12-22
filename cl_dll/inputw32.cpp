@@ -26,6 +26,8 @@
 #include <SDL2/SDL_mouse.h>
 #include <SDL2/SDL_gamecontroller.h>
 
+#include "vgui/input_glyphs.h"
+
 #ifdef _WIN32
 #include <process.h>
 #endif
@@ -1264,6 +1266,8 @@ void IN_Init (void)
 	joy_yawsensitivity		= gEngfuncs.pfnRegisterVariable ( "joyyawsensitivity", "-1.0", 0 );
 	joy_wwhack1				= gEngfuncs.pfnRegisterVariable ( "joywwhack1", "0.0", 0 );
 	joy_wwhack2				= gEngfuncs.pfnRegisterVariable ( "joywwhack2", "0.0", 0 );
+
+	AuraInput::Init();
 
 	// HL25 checks this cvar and if it doesn't exist or set to zero
 	// it will lock any usage of gamepads
