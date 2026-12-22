@@ -2,8 +2,8 @@
 // If you're using Aura for your own mod, change the values for the zamnhlmp definers.
 
 // Aura Version
-#define AURA_VER_MAJOR 3
-#define AURA_VERSION_MINOR 6
+#define AURA_VER_MAJOR 4
+#define AURA_VERSION_MINOR 0
 #define AURA_VERSION_PATCH 0
 
 // These are in the order they appear in PrintVersion()
