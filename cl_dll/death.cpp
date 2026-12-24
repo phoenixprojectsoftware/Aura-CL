@@ -240,6 +240,12 @@ int CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbuf
 	int killer = READ_BYTE();
 	int victim = READ_BYTE();
 
+	if (killer > 0 || killer > MAX_PLAYERS || (victim != 255 && (victim <= 0 || victim > MAX_PLAYERS)))
+	{
+		gEngfuncs.Con_DPrintf("Invalid DeathMsg: killer=%d, victim=%d\n", killer, victim);
+		return 1;
+	}
+
 	char killedwith[32];
 	strcpy(killedwith, "d_");
 	strncat(killedwith, READ_STRING(), ARRAYSIZE(killedwith) - 3);
@@ -323,11 +329,12 @@ int CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbuf
 	rgDeathNoticeList[i].flDisplayTime = gHUD.m_flTime + DEATHNOTICE_DISPLAY_TIME;
 
 	// Kill increment + sound logic.
-	if ((g_PlayerInfoList[killer].thisplayer || g_iUser2 == killer) &&
-		!rgDeathNoticeList[i].iNonPlayerKill &&
-		!rgDeathNoticeList[i].iSuicide)
+	const bool bLocalKiller = killer > 0 && g_PlayerInfoList[killer].thisplayer;
+	const bool bWatchedKiller = killer > 0 && g_iUser2 == killer;
+	const bool bEligibleKill = !rgDeathNoticeList[i].iNonPlayerKill && !rgDeathNoticeList[i].iSuicide;
+
+	if (bLocalKiller && bEligibleKill)
 	{
-#if defined(_STEAMWORKS) && !defined(_HALO)
 		if (INSTAGIB != g_iGameType && OITC != g_iGameType)
 		{
 			g_AchievementMgr.StatIncrement(PLR_KILL_STATS);
@@ -484,9 +491,8 @@ int CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbuf
 		{
 			g_AchievementMgr.StatIncrement(PLR_UW_KILLS_STATS);
 		}
-#endif
 
-		if (m_pCvarKillSnd->value > 0.0f)
+		if ((bLocalKiller || bWatchedKiller) && bEligibleKill && m_pCvarKillSnd->value > 0.0f)
 			PlaySound(m_pCvarKillSndPath->string, m_pCvarKillSnd->value);
 	}
 
@@ -590,9 +596,8 @@ int CHudDeathNotice::MsgFunc_FFKill(
 		gViewPort->GetAllPlayersInfo();
 	}
 
-	const bool bLocalKiller =
-		g_PlayerInfoList[iKiller].thisplayer ||
-		g_iUser2 == iKiller;
+	const bool bLocalKiller = g_PlayerInfoList[iKiller].thisplayer;
+	const bool bWatchedKiller = g_iUser2 == iKiller;
 
 	int iNotice = 0;
 
@@ -704,14 +709,9 @@ int CHudDeathNotice::MsgFunc_FFKill(
 	}
 #endif
 
-	if (bLocalKiller &&
-		m_pCvarKillSnd &&
-		m_pCvarKillSndPath &&
-		m_pCvarKillSnd->value > 0.0f)
+	if ((bLocalKiller || bWatchedKiller) && m_pCvarKillSnd->value > 0.0f)
 	{
-		PlaySound(
-			m_pCvarKillSndPath->string,
-			m_pCvarKillSnd->value);
+		PlaySound(m_pCvarKillSndPath->string, m_pCvarKillSnd->value);
 	}
 
 	return 1;
