@@ -11,16 +11,7 @@ static bool IsAuraVerMismatch(const char* pszVersion)
 	if (!pszVersion || !pszVersion[0])
 		return true;
 
-	char expectedVersion[32];
-
-	snprintf(
-		expectedVersion,
-		sizeof(expectedVersion),
-		"%d.%d",
-		AURA_VER_MAJOR,
-		AURA_VERSION_MINOR);
-
-	return strcmp(pszVersion, expectedVersion) != 0;
+	return strcmp(pszVersion, AURA_VERSION_STRING) != 0;
 }
 
 int CHudSettings::Init()
