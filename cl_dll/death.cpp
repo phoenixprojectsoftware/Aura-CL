@@ -240,7 +240,7 @@ int CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbuf
 	int killer = READ_BYTE();
 	int victim = READ_BYTE();
 
-	if (killer > 0 || killer > MAX_PLAYERS || (victim != 255 && (victim <= 0 || victim > MAX_PLAYERS)))
+	if (killer < 0 || killer > MAX_PLAYERS || (victim != 255 && (victim <= 0 || victim > MAX_PLAYERS)))
 	{
 		gEngfuncs.Con_DPrintf("Invalid DeathMsg: killer=%d, victim=%d\n", killer, victim);
 		return 1;
@@ -491,10 +491,10 @@ int CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbuf
 		{
 			g_AchievementMgr.StatIncrement(PLR_UW_KILLS_STATS);
 		}
+	}
 
 		if ((bLocalKiller || bWatchedKiller) && bEligibleKill && m_pCvarKillSnd->value > 0.0f)
 			PlaySound(m_pCvarKillSndPath->string, m_pCvarKillSnd->value);
-	}
 
 	// Console output
 	if (rgDeathNoticeList[i].iNonPlayerKill)
