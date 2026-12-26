@@ -18,10 +18,8 @@
 
 CGameMenu g_GameMenu;
 
-//std::string gamedir(gEngfuncs.pfnGetGameDirectory());
-std::string gamedir = "zamnhlmp_dev/";
-
-std::string MainMenuPath = gamedir + "ui/menu/main.rml";
+static const char* MainMenuPath = "ui/menu/main.rml";
+static const char* MenuFontPath = "resource/typeface/nokiafc22.ttf";
 
 CGameMenu::CGameMenu()
 	: m_iWidth(0)
@@ -191,6 +189,8 @@ bool CGameMenu::Init()
 	if (m_bInitialized)
 		return true;
 
+	Rml::SetSystemInterface(&m_SystemInterface);
+	Rml::SetFileInterface(&m_FileInterface);
 	Rml::SetRenderInterface(&m_RenderInterface);
 
 	if (!Rml::Initialise())
@@ -199,20 +199,20 @@ bool CGameMenu::Init()
 		return false;
 	}
 
-	if (!Rml::LoadFontFace(gamedir + "resource/typeface/nokiafc22.ttf"))
+	if (!Rml::LoadFontFace(MenuFontPath))
 	{
-		gEngfuncs.Con_Printf(
-			"CGameMenu: failed to load font\n"
-		);
+		gEngfuncs.Con_Printf("CGameMenu: failed to load font %s\n", MenuFontPath);
 	}
 	else
 	{
-		gEngfuncs.Con_Printf("CGameMenu: loaded menu font\n");
+		gEngfuncs.Con_Printf("CGameMenu: loaded font %s\n", MenuFontPath);
 	}
 
 	m_bInitialized = true;
 
-	gEngfuncs.Con_Printf("CGameMenu: RmlUi initialized\n");
+	gEngfuncs.Con_Printf("CGameMenu: RmlUi says hello, and is ready to PARTAY!\n");
+	gEngfuncs.Con_Printf("CGameMenu: game directory - %s\n", gEngfuncs.pfnGetGameDirectory());
+
 	return true;
 }
 
@@ -253,6 +253,10 @@ void CGameMenu::SetViewportSize(int width, int height)
 		return;
 	}
 
+	// stop constantly resizing the rml context without actual resolution change
+	if (m_pContext && m_iWidth == width && m_iHeight == height)
+		return;
+
 	m_iWidth = width;
 	m_iHeight = height;
 
@@ -284,18 +288,21 @@ void CGameMenu::VidInit()
 	SetViewportSize(m_iWidth, m_iHeight);
 }
 
-void CGameMenu::Update(float flTime)
+void CGameMenu::Update()
 {
 	if (!m_bInitialized || !m_pContext || !m_bVisible)
 		return;
 
-	m_pContext->Update();
+	const double currentTime = m_SystemInterface.GetElapsedTime();
 
-	if (flTime >= m_flNextDynamicRefresh)
+	if (currentTime >= m_flNextDynamicRefresh)
 	{
-		m_flNextDynamicRefresh = flTime + 1.0f;
+		m_flNextDynamicRefresh = currentTime + 1.0;
+
 		RefreshDynamicContent();
 	}
+
+	m_pContext->Update();
 }
 
 void CGameMenu::Render()
@@ -347,33 +354,37 @@ void CGameMenu::RegisterDocumentEvents()
 	}
 }
 
-void CGameMenu::Show()
+bool CGameMenu::Show()
 {
 	if (!m_bInitialized || !m_pContext)
 	{
 		gEngfuncs.Con_Printf("CGameMenu: Show failed, not initialized or no context\n");
-		return;
+		return false;
 	}
 
 	if (!m_pDocument)
 	{
 		m_pDocument = m_pContext->LoadDocument(MainMenuPath);
-		RegisterDocumentEvents();
-		RefreshDynamicContent();
 
 		if (!m_pDocument)
 		{
-			gEngfuncs.Con_Printf("CGameMenu: failed to load ui/mainmenu/mainmenu.rml\n");
-			return;
+			gEngfuncs.Con_Printf("CGameMenu: failed to load document %s\n", MainMenuPath);
+			return false;
 		}
 
-		gEngfuncs.Con_Printf("CGameMenu: loaded %s\n", MainMenuPath.c_str());
+		RegisterDocumentEvents();
+
+		gEngfuncs.Con_Printf("CGameMenu: loaded %s\n", MainMenuPath);
 	}
 
 	m_bVisible = true;
+	m_flNextDynamicRefresh = 0.0;
+
 	m_pDocument->Show();
 
-	gEngfuncs.Con_Printf("CGameMenu: shown\n");
+	gEngfuncs.Con_DPrintf("CGameMenu: shown\n");
+
+	return true;
 }
 
 void CGameMenu::Hide()

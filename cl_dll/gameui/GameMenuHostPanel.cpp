@@ -25,8 +25,11 @@ CGameMenuHostPanel::~CGameMenuHostPanel() {}
 
 void CGameMenuHostPanel::Activate()
 {
-	if (!g_GameMenu.IsInitialized())
-		g_GameMenu.Init();
+	if (!g_GameMenu.Init())
+	{
+		Deactivate();
+		return;
+	}
 
 	SetVisible(true);
 	SetEnabled(true);
@@ -36,13 +39,16 @@ void CGameMenuHostPanel::Activate()
 
 	UpdateSize();
 
-	MakePopup(false, true);
+	MakePopup(false, false);
 	SetZPos(-100);
 	MoveToFront();
 	RequestFocus();
 
-	if (g_GameMenu.HasContext())
-		g_GameMenu.Show();
+	if (g_GameMenu.HasContext() && !g_GameMenu.Show())
+	{
+		Deactivate();
+		return;
+	}
 }
 
 void CGameMenuHostPanel::Deactivate()
@@ -60,16 +66,22 @@ void CGameMenuHostPanel::OnTick()
 	if (!IsVisible())
 		return;
 
-	// If context was not ready during Activate(), keep trying until it is.
-	if (!g_GameMenu.HasContext())
-	{
-		if (!UpdateSize())
-			return;
+	if (!UpdateSize())
+		return;
 
-		g_GameMenu.Show();
+	if (!g_GameMenu.HasContext())
+		return;
+
+	if (!g_GameMenu.IsVisible())
+	{
+		if (!g_GameMenu.Show())
+		{
+			Deactivate();
+			return;
+		}
 	}
 
-	g_GameMenu.Update(0.0f);
+	g_GameMenu.Update();
 }
 
 void CGameMenuHostPanel::PerformLayout()
@@ -81,19 +93,6 @@ void CGameMenuHostPanel::PerformLayout()
 void CGameMenuHostPanel::Paint()
 {
 	BaseClass::Paint();
-
-	static int s_iPaintCount = 0;
-
-#ifdef _DEBUG
-	if ((++s_iPaintCount % 120) == 0)
-	{
-		int wide = 0;
-		int tall = 0;
-		GetSize(wide, tall);
-
-		Msg("CGameMenuHostPanel::Paint visible=%d, size=%d x %d\n", IsVisible() ? 1 : 0, wide, tall);
-	}
-#endif
 
 	if (!IsVisible())
 		return;
@@ -114,7 +113,9 @@ bool CGameMenuHostPanel::UpdateSize()
 		return false;
 	}
 
-	SetBounds(0, 0, wide, tall);
+	if (GetWide() != wide || GetTall() != tall)
+		SetBounds(0, 0, wide, tall);
+
 	g_GameMenu.SetViewportSize(wide, tall);
 
 	return true;

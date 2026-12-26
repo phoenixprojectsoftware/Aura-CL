@@ -14,6 +14,8 @@
 #include <RmlUi/Core.h>
 #include "GameMenuRenderInterface.h"
 #include "GameMenuEventListener.h"
+#include "GameMenuSystemInterface.h"
+#include "GameMenuFileInterface.h"
 
 #include <vgui/KeyCode.h>
 #include <vgui/MouseCode.h>
@@ -24,7 +26,7 @@ public:
 	CGameMenu();
 	~CGameMenu();
 
-	float m_flNextDynamicRefresh;
+	double m_flNextDynamicRefresh;
 
 	bool Init();
 	void Shutdown();
@@ -34,13 +36,13 @@ public:
 	void SetViewportSize(int width, int height);
 
 	void VidInit();
-	void Update(float flTime);
+	void Update();
 	void Render();
 
 	bool IsInitialized() const;
 	bool IsVisible() const;
 
-	void Show();
+	bool Show();
 	void Hide();
 	void Toggle();
 
@@ -66,6 +68,8 @@ private:
 
 	CGameMenuRenderInterface m_RenderInterface;
 	CGameMenuEventListener m_EventListener;
+	CGameMenuSystemInterface m_SystemInterface;
+	CGameMenuFileInterface m_FileInterface;
 
 	Rml::Context* m_pContext;
 	Rml::ElementDocument* m_pDocument;

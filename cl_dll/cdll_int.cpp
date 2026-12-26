@@ -294,8 +294,6 @@ int CL_DLLEXPORT HUD_UpdateClientData(client_data_t *pcldata, float flTime )
 	g_SoundtrackSystem.SetVolumeFromCvar();
 	g_SoundtrackSystem.Update();
 
-	g_GameMenu.Update(flTime);
-
 	return gHUD.UpdateClientData(pcldata, flTime );
 }
 
